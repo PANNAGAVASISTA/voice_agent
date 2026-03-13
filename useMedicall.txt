@@ -1,0 +1,71 @@
+# How to Use MediCall
+
+## Setup (One-Time)
+
+### Terminal 1 — Backend
+
+cd C:\Users\panna\voice_agent
+venv\Scripts\python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+
+### Terminal 2 — Frontend
+
+cd C:\Users\panna\voice_agent
+venv\Scripts\streamlit.exe run frontend/app.py
+
+Then open: [http://localhost:8501](http://localhost:8501)
+
+---
+
+## Using the Microphone (Voice Mode)
+
+1. Enter your name in the sidebar to create your patient profile (used for episodic memory).
+2. Click the black microphone button. The browser will ask for microphone permission — click Allow.
+3. Speak naturally. Example: "I need to book an appointment with Dr. Smith for next Tuesday."
+4. Click the microphone button again to stop recording and send the audio.
+5. Wait about 2–5 seconds while the system processes the request. The status bar will display: STT Xms · LLM Xms · TTS Xms.
+6. The agent will respond with audio that automatically plays in your browser.
+7. Click "Refresh Chat" in the sidebar to see the transcript and the agent response in the chat history.
+
+---
+
+## What Happens Under the Hood
+
+Microphone Input → MediaRecorder (webm/opus)
+→ POST /voice (FastAPI backend)
+→ Deepgram Nova-2 (Speech-to-Text)
+→ Groq LLaMA-3.3-70B + RAG + Tool Calls (LLM)
+→ ElevenLabs Turbo v2 (Text-to-Speech)
+→ Base64 MP3 returned to the browser
+→ Audio playback
+→ Result stored server-side
+→ Streamlit polls /results/{session}
+→ Chat updates
+
+---
+
+## Using Text Mode (Fallback)
+
+Type a message in the text input box and click Send. The chat will update immediately and does not require refreshing.
+
+---
+
+## Example Conversations
+
+"What doctors do you have?" → Lists all doctors by specialty
+
+"Book an appointment with Dr. Smith for Monday at 10am" → Checks availability and returns an appointment ID
+
+"I need to cancel appointment APT-1234" → Cancels the appointment and confirms
+
+"Reschedule my appointment to Thursday at 2pm" → Updates the appointment schedule
+
+"I'm having chest pains" → Agent triggers emergency guardrails and directs the user to emergency services
+
+---
+
+## Final Result When Using the Microphone
+
+• The agent responds with voice (ElevenLabs).
+• Your spoken words and the agent's response appear in the chat.
+• The status bar shows latency for each processing stage.
+• The session persists so the agent remembers the user in later interactions.

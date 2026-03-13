@@ -1,0 +1,46 @@
+# Environment
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+.venv/
+env/
+
+# Data & databases
+data/medicall.db
+data/test_medicall.db
+data/chroma_db/
+data/conversations/
+data/vad_analysis.json
+
+# Evaluation output
+evaluation/report.json
+evaluation/test_report.json
+
+# Deploy
+deploy/tunnel_config.json
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+*.egg-info/
+dist/
+build/
+
+plan.txt/

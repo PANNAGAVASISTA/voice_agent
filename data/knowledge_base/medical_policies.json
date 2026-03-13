@@ -1,0 +1,27 @@
+[
+  {
+    "id": "insurance_accepted",
+    "text": "Accepted insurance plans: Blue Cross Blue Shield, Aetna, Cigna, UnitedHealthcare, Medicare, Medicaid, and most major PPO plans. Please bring your insurance card to every appointment. Co-pays are collected at time of service. We offer a payment plan for uninsured patients.",
+    "category": "insurance"
+  },
+  {
+    "id": "lab_tests",
+    "text": "Lab test preparation: For fasting blood work, avoid eating or drinking anything except water for 8-12 hours before the test. Blood pressure medication may be taken with a small sip of water. Lipid panel requires 12 hour fast. HbA1c does not require fasting.",
+    "category": "preparation"
+  },
+  {
+    "id": "parking",
+    "text": "Parking information: Free patient parking is available in the Medical Center parking garage, Level P1 and P2. Enter from Health Avenue. Handicap accessible spots are on Level P1 near the elevator. Valet parking available at the main entrance Monday through Friday 8 AM to 5 PM.",
+    "category": "logistics"
+  },
+  {
+    "id": "covid_policy",
+    "text": "COVID-19 policy: Masks are optional but recommended for immunocompromised patients. Please reschedule if you have COVID symptoms: fever, cough, shortness of breath. We offer telehealth alternatives for symptomatic patients. Hand sanitizer is available throughout the facility.",
+    "category": "policy"
+  },
+  {
+    "id": "minors_policy",
+    "text": "Appointments for minors: Patients under 18 must be accompanied by a parent or legal guardian for their first visit. A signed medical consent form is required. Teens aged 16-17 may receive certain services confidentially as permitted by state law.",
+    "category": "policy"
+  }
+]

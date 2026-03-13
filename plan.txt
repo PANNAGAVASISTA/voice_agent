@@ -1,0 +1,527 @@
+   ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ Next-Gen Autonomous Voice Agent — 24-Hour Hackathon Blueprint                                                                                                                                                                                         Context                                                                                                                                                                                                                                               Building a production-ready autonomous voice agent for a hackathon based on the 8-phase                                    blueprint from the provided PDF. Goal: sub-400ms latency, barge-in interruption, RAG memory,                               emotional TTS, deployable web UI. Team of 4, 24 hours, CPU-only machine (no local GPU —                                    use Groq LPU API for fast inference). Showcase via Streamlit web app + ngrok tunnel.                                                                                                                                                                  ---                                                                                                                        End Product                                                                                                               
+
+ MediCall Voice Agent — An autonomous outbound/inbound voice agent for medical
+ appointment booking. Users speak naturally in-browser; the agent:
+ - Understands intent with <400ms latency
+ - Books/reschedules appointments using tool calls
+ - Handles interruptions (barge-in) seamlessly
+ - Remembers returning patients (episodic memory)
+ - Responds with emotionally tuned TTS voice
+ - Showcased on a Streamlit website with real-time waveform and live transcript
+
+ ---
+ Showcase Decision: WEBSITE (Streamlit)
+
+ Reasons: browser-accessible, no install, visual waveform/transcript fallback,
+ Streamlit Community Cloud free deploy, Python-native with team's stack.
+
+ ---
+ Architecture: Cascaded Streaming Pipeline
+
+ [Browser Mic] → WebSocket → [Deepgram Streaming STT + VAD]
+                                         ↓
+                              [Groq LLaMA-3.3-70B LLM + RAG (ChromaDB)]
+                                         ↓
+                              [ElevenLabs Streaming TTS]
+                                         ↓
+                         [Streamlit Frontend + Waveform + Transcript]
+
+ Orchestration: Pipecat (open-source, WebRTC/WebSocket, Python-native)
+ Memory: SQLite (episodic) + ChromaDB (semantic/RAG)
+ Tunneling: ngrok free tier
+
+ ---
+ Free Tools & Services
+
+ ┌───────────────────────┬────────────────────────────────┬────────────────────────┐
+ │        Service        │            Purpose             │       Free Tier        │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Groq API              │ LLM inference (LPU, 800 tok/s) │ Free tier available    │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Deepgram              │ Streaming STT + VAD            │ $200 credit free       │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ ElevenLabs            │ Streaming TTS                  │ 10k chars/month free   │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Pipecat               │ Voice orchestration            │ Open source            │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ ChromaDB              │ Local vector DB (RAG)          │ Open source, local     │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ SQLite                │ Episodic memory DB             │ Built-in Python        │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Streamlit             │ Web frontend                   │ Free + Community Cloud │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ ngrok                 │ Secure tunnel for demo         │ Free tier              │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Ollama                │ Local LLM fallback (CPU)       │ Open source            │
+ ├───────────────────────┼────────────────────────────────┼────────────────────────┤
+ │ Sentence-Transformers │ Embeddings for RAG             │ Open source            │
+ └───────────────────────┴────────────────────────────────┴────────────────────────┘
+
+ ---
+ Python Environment Setup
+
+ Python version: 3.11+ recommended (use 3.11 venv even if 3.14 installed — max compatibility)
+
+ requirements.txt
+
+ # Core voice pipeline
+ pipecat-ai[deepgram,elevenlabs,silero,websockets]>=0.0.53
+ deepgram-sdk>=3.2.7
+ elevenlabs>=1.0.0
+ silero-vad>=5.1
+
+ # LLM & RAG
+ groq>=0.11.0
+ openai>=1.35.0          # fallback + data generation
+ langchain>=0.2.0
+ langchain-groq>=0.1.0
+ langchain-community>=0.2.0
+ chromadb>=0.5.0
+ sentence-transformers>=3.0.0
+
+ # Audio processing
+ pyaudio>=0.2.14
+ sounddevice>=0.4.6
+ scipy>=1.13.0
+ numpy>=1.26.4
+ webrtcvad>=2.0.10
+
+ # Memory & state
+ redis>=5.0.7             # optional local Redis
+ sqlalchemy>=2.0.31
+ aiosqlite>=0.20.0
+
+ # Web frontend
+ streamlit>=1.36.0
+ streamlit-webrtc>=0.47.9
+ streamlit-extras>=0.4.2
+
+ # Backend server
+ fastapi>=0.111.0
+ uvicorn[standard]>=0.30.0
+ websockets>=12.0
+ python-dotenv>=1.0.1
+
+ # Evaluation
+ trulens-eval>=0.31.0     # Agent GPA framework
+ pytest>=8.2.0
+ pytest-asyncio>=0.23.7
+
+ # Utilities
+ pydantic>=2.7.4
+ tenacity>=8.3.0
+ loguru>=0.7.2
+ httpx>=0.27.0
+ ngrok>=1.3.0             # Python ngrok SDK
+
+ GPU/CPU Note
+
+ - No local NVIDIA GPU detected on this machine
+ - Use Groq API (LPU hardware, 800+ tokens/sec) for LLM — eliminates GPU requirement
+ - PyTorch CPU for local Silero VAD model (lightweight, runs fine on CPU)
+ - ElevenLabs + Deepgram are cloud APIs — no GPU needed
+
+ ---
+ Project Structure
+
+ voice_agent/
+ ├── .env                          # API keys
+ ├── requirements.txt
+ ├── README.md
+ │
+ ├── backend/
+ │   ├── main.py                   # FastAPI + WebSocket server
+ │   ├── pipeline.py               # Pipecat cascaded pipeline
+ │   ├── agent.py                  # LLM agent with tools
+ │   ├── memory.py                 # 3-tier memory system
+ │   ├── rag.py                    # ChromaDB RAG setup
+ │   ├── tts.py                    # ElevenLabs streaming TTS
+ │   ├── stt.py                    # Deepgram streaming STT
+ │   └── tools.py                  # Appointment booking tools
+ │
+ ├── data/
+ │   ├── synthetic_data_gen.py     # GPT/Groq synthetic data generator
+ │   ├── knowledge_base/           # Medical appointment docs (PDFs/JSONs)
+ │   └── conversations/            # Generated synthetic dialogues
+ │
+ ├── frontend/
+ │   └── app.py                    # Streamlit web UI
+ │
+ ├── evaluation/
+ │   ├── test_pipeline.py          # Automated voice-to-voice tests
+ │   ├── metrics.py                # Latency + WER + GPA metrics
+ │   └── golden_path.py            # Pre-scripted demo paths
+ │
+ └── deploy/
+     ├── ngrok_setup.py            # Tunnel configuration
+     └── Dockerfile                # Optional containerization
+
+ ---
+ 24-Hour Vision Map — Team of 4
+
+ MEMBER ROLES
+
+ - Member 1 (M1): Infrastructure Lead — STT, VAD, Audio Pipeline
+ - Member 2 (M2): AI/LLM Lead — LLM, RAG, Memory, Prompt Engineering
+ - Member 3 (M3): Frontend Lead — Streamlit UI, Waveform, Transcripts
+ - Member 4 (M4): Orchestration/QA Lead — Pipecat, Interruptions, Testing, Demo
+
+ ---
+ HOUR-BY-HOUR BREAKDOWN
+
+ PHASE 1: SETUP (Hours 0-2) — ALL MEMBERS
+
+ [ALL] Hour 0-1:
+ - Clone/init project structure
+ - Create .env with API keys (Groq, Deepgram, ElevenLabs, ngrok)
+ - Create virtual environment: python -m venv venv
+ - pip install -r requirements.txt
+ - Verify API connections (test calls to each service)
+ - Define use case: MediCall appointment booking agent
+
+ [ALL] Hour 1-2:
+ - Define 5 core conversation scenarios (booking, reschedule, cancel, FAQ, emergency)
+ - Draft system prompt v1 (optimized, <500 tokens)
+ - Set up ChromaDB + load sample appointment knowledge base
+ - Verify Deepgram streaming works + ElevenLabs TTS works
+
+ PHASE 2: DATA COLLECTION (Hours 2-4)
+
+ [M2] Hour 2-4: Synthetic Data Generation
+ - Run synthetic_data_gen.py to generate 50 multi-turn dialogues via Groq
+ - Include: interruptions, slang, contradictory info, filler words
+ - Build RAG knowledge base (doctor schedules, policies, FAQs)
+ - Embed into ChromaDB with phonetically-friendly chunking
+
+ [M1] Hour 2-4: STT + VAD Core
+ - Implement Deepgram streaming STT client (deepgram-sdk)
+ - Integrate Silero VAD for silence detection
+ - Calibrate VAD thresholds from synthetic data pause analysis
+ - Test: record audio → transcription accuracy check
+
+ [M3] Hour 2-4: Frontend Skeleton
+ - Streamlit app with mic input (streamlit-webrtc)
+ - Basic layout: header, chat history, audio visualizer placeholder
+ - WebSocket client to backend
+
+ [M4] Hour 2-4: Pipecat Pipeline Skeleton
+ - Set up Pipecat pipeline with placeholder nodes
+ - Test WebSocket transport layer
+ - Define pipeline event hooks (on_user_speech_start, on_agent_response)
+
+ PHASE 3: DATA EXPLORATION + CORE BUILD (Hours 4-10)
+
+ [M1] Hour 4-8: Full STT Pipeline
+ - Streaming partial transcript handling
+ - Noise suppression filter (webrtcvad)
+ - Semantic VAD calibration (test with background noise)
+ - Output: real-time text stream to pipeline
+
+ [M2] Hour 4-8: LLM + RAG Integration
+ - Groq LLaMA-3.3-70B with streaming tokens
+ - RAG: ChromaDB retrieval → inject top-3 chunks into context
+ - Prompt v2: modular (# Role / # Guardrails / # Tools / # Phonetics)
+ - Filler injection: "Let me check..." prefix to mask latency
+ - Appointment booking tool (mock API call)
+
+ [M3] Hour 4-8: Frontend Core Features
+ - Real-time waveform (WaveSurfer.js via streamlit component)
+ - Live scrolling transcript (user + agent)
+ - Connection status indicator
+ - Microphone permission handling
+
+ [M4] Hour 4-8: Interruption Handling
+ - Implement barge-in detection in Pipecat pipeline
+ - Client-side audio buffer clearing on interruption
+ - Context window re-alignment: track last spoken word
+ - Inject [User Interrupted] flag into LLM context
+
+ [ALL] Hour 8-10: First Integration Test
+ - Connect full pipeline: Mic → STT → LLM → TTS → Speaker
+ - Measure baseline latency (TTFB target: <400ms)
+ - Fix critical blocking bugs
+ - Demo dry run #1 (can we have a 3-turn conversation?)
+
+ PHASE 4: DATASET PREP + MEMORY (Hours 10-14)
+
+ [M2] Hour 10-13: Memory System
+ - Working memory: rolling 5-turn conversation buffer
+ - Episodic memory: SQLite — post-call summarization via Groq
+   (user_id → compressed session summary)
+ - Semantic memory: user preferences in SQLite user_profiles table
+ - Inject returning patient context into system prompt
+
+ [M1] Hour 10-13: STT Refinement
+ - Fine-tune VAD silence threshold (350ms optimal)
+ - Test with noisy audio samples
+ - Handle partial transcripts gracefully (streaming commit logic)
+
+ [M3] Hour 10-13: Frontend Polish
+ - Add emotion indicator (facial emoji matching TTS tone)
+ - Latency dashboard (TTFB meter in sidebar)
+ - Session history panel (past bookings from episodic memory)
+ - Mobile-responsive layout
+
+ [M4] Hour 10-14: Prompt Optimization + Latency Tuning
+ - Benchmark each pipeline stage (VAD/STT/LLM/TTS)
+ - Optimize RAG chunk size for voice (target: <150 word chunks)
+ - Phonetic directives in prompt (SQL→sequel, doctor names)
+ - System prompt token count: enforce <500 tokens
+
+ PHASE 5: MODEL EVALUATION + QA (Hours 14-20)
+
+ [M4] Hour 14-18: Automated Evaluation
+ - Build voice-to-voice simulator (secondary Groq LLM plays user)
+ - Run 20 automated test conversations
+ - Measure: TTFB, Word Error Rate, interruption recovery rate
+ - TruLens Agent GPA: Goal/Plan/Action scoring
+
+ [M2] Hour 14-18: Edge Case Handling
+ - Hallucination guardrails (RAG grounding checks)
+ - Out-of-scope query handling ("I can only help with appointments")
+ - Graceful degradation: local pre-recorded fallback audio
+ - Multi-turn context coherence testing
+
+ [M1] Hour 14-18: Noise Robustness Testing
+ - Test with background music/chatter
+ - Adjust noise gate if WER degrades
+ - Final VAD threshold lock
+
+ [M3] Hour 14-18: UI Testing + Polish
+ - Cross-browser mic permission testing (Chrome/Edge/Firefox)
+ - Fallback transcript display if audio fails
+ - Error state UI (connection lost, API timeout indicators)
+
+ [ALL] Hour 18-20: Integration QA
+ - Full pipeline stress test: 10 concurrent simulated calls
+ - Fix P1/P2 bugs found in automated tests
+ - Latency benchmark: confirm sub-500ms TTFB achieved
+
+ PHASE 6: DEPLOYMENT (Hours 20-22)
+
+ [M4] Hour 20-21: ngrok + Deployment
+ - Configure ngrok secure tunnel with auth token
+ - Set up API failover (Groq primary → OpenAI fallback)
+ - Deploy Streamlit to Streamlit Community Cloud (free)
+ - OR run locally with ngrok public URL for demo
+
+ [M3] Hour 20-21: Final Frontend
+ - Polish UI for demo (logo, color theme, typography)
+ - Add demo mode button (scripted golden path)
+ - Test on hackathon venue laptop + phone browser
+
+ [M1+M2] Hour 21-22: Final Integration Test
+ - Run complete golden path conversation
+ - Verify all 5 scenario types work
+ - Lock API keys + rate limit safeguards
+
+ PHASE 7: REAL-WORLD ASSESSMENT (Hours 22-24)
+
+ [ALL] Hour 22-23: Demo Choreography
+ - Script the "Golden Path" presentation:
+   1. User: "I need to book an appointment for a checkup"
+   2. Agent responds (demonstrate sub-400ms latency)
+   3. User interrupts mid-sentence (demonstrate barge-in)
+   4. Agent books appointment (visible API tool call)
+   5. User calls back (demonstrate episodic memory recall)
+ - Practice demo under noisy conditions
+
+ [ALL] Hour 23-24: Final Polish + Graceful Degradation
+ - Pre-record 3 fallback audio clips ("One moment please...")
+ - Implement client-side timeout hook (3s → play fallback)
+ - Prepare pitch: business value + technical complexity
+ - Prepare latency proof screenshots/graphs
+ - Final rehearsal x2
+
+ ---
+ Phase-by-Phase Implementation Files
+
+ Phase 1: Problem Formulation
+
+ Files: .env, requirements.txt, backend/tools.py
+ Use case: MediCall — Autonomous Appointment Booking Voice Agent
+ Domain: Healthcare (deterministic, auditable, high business value)
+ Scope: Book/reschedule/cancel + FAQ (5 scenarios only — no scope creep)
+
+ Phase 2: Data Collection
+
+ Files: data/synthetic_data_gen.py, backend/rag.py
+ - Groq generates 50 synthetic dialogues with persona definition
+ - ChromaDB with phonetically-optimized knowledge chunks (<150 words each)
+ - Sentence-transformers all-MiniLM-L6-v2 for free local embeddings
+
+ Phase 3: Data Exploration
+
+ Files: data/synthetic_data_gen.py (analysis section)
+ - Analyze pause lengths → set VAD silence_threshold = 350ms
+ - Query ChromaDB → verify top-k retrieval quality
+ - Prune overlapping/conflicting knowledge chunks
+
+ Phase 4: Dataset Preparation (Prompt Engineering)
+
+ Files: backend/agent.py
+ Optimized system prompt template:
+ # Role
+ You are MediCall, a warm medical scheduling assistant.
+ Speak concisely. Use filler words ("Let me check...") before retrievals.
+
+ # Guardrails
+ Only discuss appointments. Refer emergencies to 911.
+ Pronounce: "Dr." as "Doctor", IDs as individual digits.
+
+ # Tools
+ book_appointment(patient_name, doctor, date, time)
+ check_availability(doctor, date)
+ cancel_appointment(appointment_id)
+
+ # Memory
+ {episodic_context}
+
+ # Context
+ {rag_chunks}
+ Token count target: 350-450 tokens
+
+ Phase 5: Model Building
+
+ Files: backend/pipeline.py, backend/stt.py, backend/tts.py
+ Pipeline: Pipecat with Deepgram STT + Groq LLM + ElevenLabs TTS
+ Interruption: allow_interruptions=True + context re-alignment on [User Interrupted]
+
+ Phase 6: Model Evaluation
+
+ Files: evaluation/test_pipeline.py, evaluation/metrics.py
+ Metrics: TTFB (<400ms), WER (<15%), Interruption Recovery Rate (>90%)
+ Tools: TruLens for Agent GPA, custom latency logger
+
+ Phase 7: Deployment
+
+ Files: frontend/app.py, deploy/ngrok_setup.py
+ Frontend: Streamlit + streamlit-webrtc
+ Tunnel: ngrok free tier → public URL for judges
+
+ Phase 8: Real-World Assessment
+
+ Files: evaluation/golden_path.py
+ Golden path script + graceful degradation fallback audio clips
+
+ ---
+ Critical API Keys Needed (All Free Tiers)
+
+ 1. GROQ_API_KEY — groq.com (free, required for LLM)
+ 2. DEEPGRAM_API_KEY — deepgram.com ($200 free credit)
+ 3. ELEVENLABS_API_KEY — elevenlabs.io (free 10k chars/month)
+ 4. NGROK_AUTHTOKEN — ngrok.com (free account)
+ 5. OPENAI_API_KEY — platform.openai.com (for synthetic data gen — optional)
+
+ ---
+ Evaluation Targets
+
+ ┌───────────────────────┬──────────┬────────────────────────┐
+ │        Metric         │  Target  │         Method         │
+ ├───────────────────────┼──────────┼────────────────────────┤
+ │ Time-To-First-Audio   │ <400ms   │ Custom latency logger  │
+ ├───────────────────────┼──────────┼────────────────────────┤
+ │ Word Error Rate       │ <15%     │ Deepgram accuracy test │
+ ├───────────────────────┼──────────┼────────────────────────┤
+ │ Interruption Recovery │ >90%     │ Barge-in test suite    │
+ ├───────────────────────┼──────────┼────────────────────────┤
+ │ Agent GPA Score       │ >0.8/1.0 │ TruLens automated eval │
+ ├───────────────────────┼──────────┼────────────────────────┤
+ │ Uptime during demo    │ 100%     │ ngrok + API failover   │
+ └───────────────────────┴──────────┴────────────────────────┘
+
+ ---
+ Verification Steps
+
+ 1. python backend/main.py → server starts on port 8000
+ 2. streamlit run frontend/app.py → UI opens in browser
+ 3. Speak "Book an appointment" → agent responds in <2 seconds
+ 4. Interrupt agent mid-speech → agent recovers cleanly
+ 5. Call again → agent remembers previous session
+ 6. python evaluation/test_pipeline.py → all automated tests pass
+ 7. ngrok URL accessible from mobile browser
+
+ ---
+ Files to Create (Execution Order)
+
+ 1. .env — API keys
+ 2. requirements.txt — all dependencies
+ 3. backend/tools.py — appointment booking mock API
+ 4. data/synthetic_data_gen.py — data generation script
+ 5. backend/rag.py — ChromaDB setup + ingestion
+ 6. backend/stt.py — Deepgram streaming STT
+ 7. backend/tts.py — ElevenLabs streaming TTS
+ 8. backend/memory.py — 3-tier memory (working/episodic/semantic)
+ 9. backend/agent.py — Groq LLM + prompt + tool execution
+ 10. backend/pipeline.py — Pipecat cascaded pipeline
+ 11. backend/main.py — FastAPI + WebSocket server
+ 12. frontend/app.py — Streamlit UI
+ 13. evaluation/metrics.py — latency + WER measurement
+ 14. evaluation/test_pipeline.py — automated v2v testing
+ 15. evaluation/golden_path.py — demo script
+ 16. deploy/ngrok_setup.py — tunnel configuration
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+
+
+
+
+   All 16 files are implemented and passing syntax checks. Here's the complete summary:
+
+  ---
+  MediCall Voice Agent — Implementation Complete
+
+  Files Created (16/16)
+
+  ┌─────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────┐
+  │            File             │                                       Purpose                                        │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ .env                        │ API key template (Groq, Deepgram, ElevenLabs, ngrok)                                 │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ requirements.txt            │ All dependencies                                                                     │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/tools.py            │ Mock appointment API — 5 doctors, 5 tool functions, LLM tool definitions             │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/memory.py           │ 3-tier memory: WorkingMemory (deque), MemoryStore (SQLite), MemoryContextBuilder     │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/rag.py              │ ChromaDB + all-MiniLM-L6-v2 — 20 hardcoded KB entries, retrieval, context formatting │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/stt.py              │ Deepgram streaming STT + Silero VAD (CPU, energy fallback)                           │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/tts.py              │ ElevenLabs streaming TTS with 5 emotion profiles + filler phrases                    │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/agent.py            │ Groq LLaMA-3.3-70B agent — tool calling loop, RAG injection, episodic memory         │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/pipeline.py         │ Cascaded pipeline — VAD→STT→LLM→TTS, barge-in handling                               │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ backend/main.py             │ FastAPI server — REST + WebSocket /ws/{session_id}                                   │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ frontend/app.py             │ Streamlit UI — text fallback, demo buttons, transcript display, latency meter        │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ data/synthetic_data_gen.py  │ Groq-powered 50-dialogue generator + VAD pause analysis                              │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ evaluation/metrics.py       │ LatencyTracker, WERTracker, AgentGPAEvaluator (LLM-as-judge)                         │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ evaluation/test_pipeline.py │ 20 automated V2V tests + pytest suite                                                │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ evaluation/golden_path.py   │ 8-step demo script with mock fallbacks (works offline)                               │
+  ├─────────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────┤
+  │ deploy/ngrok_setup.py       │ ngrok SDK + CLI fallback, full service orchestration                                 │
+  └─────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────┘
+
+  To run immediately:
+
+  # 1. Fill in .env with API keys
+  # 2. Install deps
+  pip install -r requirements.txt
+
+  # 3. Start backend
+  python -m uvicorn backend.main:app --reload --port 8000
+
+  # 4. Start frontend
+  streamlit run frontend/app.py
+
+  # 5. Test without microphone
+  curl -X POST http://localhost:8000/text \
+    -H "Content-Type: application/json" \
+    -d '{"text": "Book an appointment with Dr. Smith"}'
