@@ -91,6 +91,7 @@ class ElevenLabsTTS:
         self._is_ready = False
         self._current_stream_task: Optional[asyncio.Task] = None
         self._interrupted = False
+        self._last_error: Optional[str] = None
 
     def initialize(self):
         """Initialize ElevenLabs client."""
@@ -137,7 +138,7 @@ class ElevenLabsTTS:
         first_chunk = True
 
         try:
-            audio_stream = await self._client.text_to_speech.convert_as_stream(
+            audio_stream = self._client.text_to_speech.stream(
                 voice_id=self.voice_id,
                 text=text,
                 model_id=self.model_id,
@@ -159,8 +160,8 @@ class ElevenLabsTTS:
 
         except Exception as e:
             logger.error(f"ElevenLabs TTS error: {e}")
-            # Yield silence fallback
-            yield b""
+            self._last_error = str(e)
+            # Signal caller that TTS failed — don't yield empty bytes (falsy, silently dropped)
 
     async def synthesize_bytes(
         self,
@@ -199,17 +200,20 @@ class ElevenLabsTTS:
 
 FILLER_PHRASES = {
     "thinking": [
-        "Let me check that for you...",
-        "One moment please...",
-        "Let me look that up...",
+        "One moment.",
+        "Let me look into that.",
+        "Just a moment.",
+        "Sure, let me check.",
     ],
     "booking": [
-        "Let me check the available slots...",
-        "I'm pulling up the schedule now...",
+        "Let me pull up the schedule.",
+        "One moment while I check availability.",
+        "Let me look at those open slots.",
     ],
     "processing": [
-        "Let me process that...",
-        "Just a moment...",
+        "One moment.",
+        "Just a second.",
+        "Let me take care of that.",
     ],
 }
 

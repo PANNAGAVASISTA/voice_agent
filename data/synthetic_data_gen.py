@@ -15,6 +15,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from groq import AsyncGroq
 from loguru import logger
+from typing import Optional
 
 load_dotenv()
 
@@ -362,7 +363,6 @@ def build_knowledge_base_json(output_dir: str = "data/knowledge_base"):
 
 # ─── Main ──────────────────────────────────────────────────────────────────────
 
-from typing import Optional
 
 async def main():
     generator = SyntheticDialogueGenerator()

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from loguru import logger
+from typing import Optional
 
 load_dotenv()
 
@@ -268,7 +269,6 @@ def start_all_services(auto_ngrok: bool = True):
         print("All services stopped.")
 
 
-from typing import Optional
 
 # ─── Main ──────────────────────────────────────────────────────────────────────
 

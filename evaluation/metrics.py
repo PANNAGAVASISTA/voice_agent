@@ -342,7 +342,7 @@ def generate_report(
 ) -> dict:
     """Generate a comprehensive evaluation report."""
     report = {
-        "generated_at": time.strftime("%Y-%m-%d %Human:%M:%S"),
+        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "latency": latency.get_stats(),
         "wer": wer.get_stats(),
         "interruption": interruption.get_stats(),

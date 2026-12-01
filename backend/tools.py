@@ -6,10 +6,80 @@ These simulate real EHR/calendar API calls with realistic delays.
 import asyncio
 import json
 import random
+import re
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
 from loguru import logger
+
+
+def _normalize_date(date_str: str) -> Optional[str]:
+    """Convert natural language date to YYYY-MM-DD. Returns None if unparseable."""
+    if not date_str:
+        return None
+    s = date_str.strip().lower()
+    today = datetime.now()
+
+    # Already YYYY-MM-DD
+    if re.match(r'^\d{4}-\d{2}-\d{2}$', s):
+        return s
+
+    # Day names → next occurrence
+    day_map = {'monday':0,'tuesday':1,'wednesday':2,'thursday':3,
+               'friday':4,'saturday':5,'sunday':6}
+    for name, wd in day_map.items():
+        if name in s:
+            days_ahead = (wd - today.weekday()) % 7 or 7
+            return (today + timedelta(days=days_ahead)).strftime('%Y-%m-%d')
+
+    # "tomorrow"
+    if 'tomorrow' in s:
+        return (today + timedelta(days=1)).strftime('%Y-%m-%d')
+
+    # "today"
+    if 'today' in s:
+        return today.strftime('%Y-%m-%d')
+
+    # Partial ISO or slash: 2026-03-20, 03/20, 20/03
+    m = re.search(r'(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?', s)
+    if m:
+        mo, dy = int(m.group(1)), int(m.group(2))
+        yr = int(m.group(3)) if m.group(3) else today.year
+        if yr < 100: yr += 2000
+        try:
+            return datetime(yr, mo, dy).strftime('%Y-%m-%d')
+        except ValueError:
+            try:
+                return datetime(yr, dy, mo).strftime('%Y-%m-%d')
+            except ValueError:
+                pass
+    return None
+
+
+def _normalize_time(time_str: str) -> Optional[str]:
+    """Convert natural language time to HH:MM (24h). Returns None if unparseable."""
+    if not time_str:
+        return None
+    s = time_str.strip().lower().replace('.', ':')
+
+    # Already HH:MM
+    if re.match(r'^\d{2}:\d{2}$', s):
+        return s
+
+    # 12h with am/pm
+    m = re.search(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)', s)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2) or 0)
+        if m.group(3) == 'pm' and h != 12: h += 12
+        if m.group(3) == 'am' and h == 12: h = 0
+        return f'{h:02d}:{mi:02d}'
+
+    # Plain number (e.g. "14", "9")
+    m = re.match(r'^(\d{1,2})$', s)
+    if m:
+        return f'{int(m.group(1)):02d}:00'
+
+    return None
 
 
 # ─── Mock Database ────────────────────────────────────────────────────────────
@@ -75,7 +145,8 @@ async def check_availability(doctor: str, date: Optional[str] = None) -> dict:
 
     slots = DOCTORS[matched_doc]["available_slots"]
     if date:
-        slots = [s for s in slots if s["date"] == date and s["available"]]
+        norm_date = _normalize_date(date) or date
+        slots = [s for s in slots if s["date"] == norm_date and s["available"]]
     else:
         slots = [s for s in slots if s["available"]][:6]  # Return next 6 slots
 
@@ -119,18 +190,32 @@ async def book_appointment(
     if not matched_doc:
         return {"success": False, "error": f"Doctor '{doctor}' not found."}
 
+    # Normalize date/time from natural language
+    norm_date = _normalize_date(date) or date
+    norm_time = _normalize_time(time) or time
+
     # Check slot availability
     slots = DOCTORS[matched_doc]["available_slots"]
     slot_match = None
+
+    # Exact match first
     for slot in slots:
-        if slot["date"] == date and slot["time"] == time and slot["available"]:
+        if slot["date"] == norm_date and slot["time"] == norm_time and slot["available"]:
             slot_match = slot
             break
+
+    # Fuzzy fallback: take first available slot on that day
+    if not slot_match:
+        for slot in slots:
+            if slot["date"] == norm_date and slot["available"]:
+                slot_match = slot
+                norm_time = slot["time"]  # Use the actual slot time
+                break
 
     if not slot_match:
         return {
             "success": False,
-            "error": f"No available slot on {date} at {time} for {matched_doc}.",
+            "error": f"No available slot on {norm_date} at {norm_time} for {matched_doc}.",
         }
 
     # Book the slot
@@ -142,8 +227,8 @@ async def book_appointment(
         "patient_name": patient_name,
         "doctor": matched_doc,
         "specialty": DOCTORS[matched_doc]["specialty"],
-        "date": date,
-        "time": time,
+        "date": norm_date,
+        "time": norm_time,
         "reason": reason,
         "status": "confirmed",
         "created_at": datetime.now().isoformat(),
@@ -156,12 +241,12 @@ async def book_appointment(
         "appointment_id": appointment_id,
         "patient_name": patient_name,
         "doctor": matched_doc,
-        "date": date,
-        "time": time,
+        "date": norm_date,
+        "time": norm_time,
         "reason": reason,
         "confirmation_message": (
             f"Your appointment with {matched_doc} is confirmed for "
-            f"{date} at {time}. Your confirmation number is {appointment_id}."
+            f"{norm_date} at {norm_time}. Your confirmation number is {appointment_id}."
         ),
     }
 

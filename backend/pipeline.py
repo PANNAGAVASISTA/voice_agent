@@ -212,13 +212,29 @@ class MediCallPipeline:
         pipeline_start = time.time()
 
         try:
-            # Step 1: Play filler phrase while LLM is processing
-            needs_tool = any(
-                kw in user_text.lower()
-                for kw in ["book", "schedule", "cancel", "reschedule", "available", "check"]
-            )
-            if needs_tool:
-                filler = get_filler_phrase("booking")
+            # Step 1: Smart filler phrase — mask LLM latency without misfiring
+            txt_lower = user_text.lower()
+            word_count = len(user_text.split())
+
+            # Short answers (yes/no/ok/thanks) and greeting triggers don't need fillers
+            _skip_patterns = ["yes", "no", "ok", "sure", "great", "thanks", "bye",
+                              "hello", "hi", "okay", "yep", "nope", "correct", "right"]
+            _is_short_answer = word_count <= 3 and any(p in txt_lower for p in _skip_patterns)
+
+            # Negation guard — "I need to cancel my booking" should use cancel filler, not booking
+            _booking_kw  = ["book", "schedule", "appointment", "available", "slot", "when"]
+            _cancel_kw   = ["cancel", "remove", "delete"]
+            _reschedule_kw = ["reschedule", "change", "move", "different time"]
+
+            if not _is_short_answer and word_count > 3:
+                if any(kw in txt_lower for kw in _cancel_kw):
+                    filler = get_filler_phrase("processing")
+                elif any(kw in txt_lower for kw in _reschedule_kw):
+                    filler = get_filler_phrase("processing")
+                elif any(kw in txt_lower for kw in _booking_kw):
+                    filler = get_filler_phrase("booking")
+                else:
+                    filler = get_filler_phrase("thinking")
                 await self._speak(filler, is_filler=True)
 
             # Step 2: Generate LLM response
@@ -275,6 +291,7 @@ class MediCallPipeline:
         tts_start = time.time()
         first_chunk = True
 
+        chunks_sent = 0
         try:
             async for audio_chunk in self.tts.synthesize_stream(text):
                 if self.tts._interrupted:
@@ -284,7 +301,12 @@ class MediCallPipeline:
                         tts_latency = (time.time() - tts_start) * 1000
                         logger.debug(f"TTS first chunk: {tts_latency:.0f}ms")
                         first_chunk = False
+                    chunks_sent += 1
                     await self._safe_call(self.on_audio_chunk, audio_chunk)
+
+            # TTS produced nothing — ElevenLabs likely failed. Signal browser fallback.
+            if chunks_sent == 0 and self.on_audio_chunk and not is_filler:
+                await self._safe_call(self.on_audio_chunk, b"\x00TTS_FALLBACK\x00" + text.encode())
         finally:
             self._is_agent_speaking = False
 
@@ -322,6 +344,23 @@ class MediCallPipeline:
         if self.on_transcript:
             await self._safe_call(self.on_transcript, text, True)
         await self._generate_and_speak(text)
+
+    async def speak_greeting(self):
+        """
+        Agent-initiated opening greeting — no user transcript emitted.
+        Called automatically when a WebSocket call connects so the agent speaks first,
+        just like a real receptionist answering the phone.
+        """
+        if self._current_response_task and not self._current_response_task.done():
+            return
+        greeting_prompt = (
+            "Please greet the caller warmly, introduce yourself as MediCall, "
+            "and ask how you can help them schedule their medical appointment today. "
+            "Keep it under two sentences and speak naturally."
+        )
+        self._current_response_task = asyncio.create_task(
+            self._response_task(greeting_prompt, stt_latency=0)
+        )
 
     async def disconnect(self):
         """Clean up pipeline resources."""
